@@ -1,5 +1,6 @@
 <script setup>
 import { ref, onMounted, nextTick } from 'vue'
+import { get } from '@/api/request'
 import * as echarts from 'echarts/core'
 import { PieChart, BarChart, LineChart } from 'echarts/charts'
 import { TitleComponent, TooltipComponent, LegendComponent, GridComponent } from 'echarts/components'
@@ -15,13 +16,11 @@ const lineRef = ref(null)
 
 onMounted(async () => {
   try {
-    const res = await fetch('/api/stats')
-    const json = await res.json()
-    if (json.code === 200) {
-      stats.value = json.data
-      await nextTick()
-      setTimeout(renderCharts, 50)
-    }
+    stats.value = await get('/api/stats')
+    await nextTick()
+    setTimeout(renderCharts, 50)
+  } catch (e) {
+    console.error(e.message)
   } finally { loading.value = false }
 })
 

@@ -1,5 +1,6 @@
 <script setup>
 import { ref, onMounted, computed, watch } from 'vue'
+import { get, post, del } from '@/api/request'
 import AnalyzerForm from '../components/AnalyzerForm.vue'
 import ResultDisplay from '../components/ResultDisplay.vue'
 import ConfirmDialog from '../components/ConfirmDialog.vue'
@@ -14,14 +15,7 @@ async function handleAnalyze(text) {
   analyzing.value = true
   analyzeError.value = ''
   try {
-    const res = await fetch('/api/analyze', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text })
-    })
-    const json = await res.json()
-    if (json.code !== 200) throw new Error(json.message || '提交失败')
-    const taskId = json.data
+    const taskId = await post('/api/analyze', { text })
     processingIds.value = new Set([...processingIds.value, taskId])
     if (records.value.length >= pageSize) records.value.pop()
     records.value.unshift({
@@ -40,11 +34,7 @@ async function handleAnalyze(text) {
 function startPolling(taskId) {
   pollTimers[taskId] = setInterval(async () => {
     try {
-      const res = await fetch(`/api/analyze/${taskId}/status`)
-      const json = await res.json()
-      if (json.code !== 200) return
-
-      const record = json.data
+      const record = await get(`/api/analyze/${taskId}/status`)
       const idx = records.value.findIndex(r => r.id === record.id)
       if (idx >= 0) {
         records.value[idx] = record
@@ -107,9 +97,8 @@ onMounted(async () => {
 
 async function loadCategories() {
   try {
-    const res = await fetch('/api/categories')
-    const json = await res.json()
-    allCategories.value = (json.data || []).map(c => c.name)
+    const data = await get('/api/categories')
+    allCategories.value = (data || []).map(c => c.name)
   } catch { /* ignore */ }
 }
 
@@ -123,12 +112,11 @@ async function loadRecords() {
     if (keyword.value.trim()) {
       url += '&keyword=' + encodeURIComponent(keyword.value.trim())
     }
-    const res = await fetch(url)
-    const json = await res.json()
-    if (json.code === 200) {
-      records.value = json.data.records || []
-      total.value = json.data.total || 0
-    }
+    const data = await get(url)
+    records.value = data.records || []
+    total.value = data.total || 0
+  } catch (e) {
+    console.error(e.message)
   } finally { histLoading.value = false }
 }
 
@@ -169,7 +157,11 @@ function requestDelete(id) {
     message: '确定删除该分析记录吗？',
     danger: true,
     onConfirm: async () => {
-      await fetch(`/api/records/${id}`, { method: 'DELETE' })
+      try {
+        await del(`/api/records/${id}`)
+      } catch (e) {
+        console.error(e.message)
+      }
       if (selected.value?.id === id) { selected.value = null; mode.value = 'form' }
       loadRecords()
     }

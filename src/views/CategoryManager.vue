@@ -1,5 +1,6 @@
 <script setup>
 import { ref, onMounted } from 'vue'
+import { get, post, put, del } from '@/api/request'
 import ConfirmDialog from '../components/ConfirmDialog.vue'
 
 const categories = ref([])
@@ -14,9 +15,9 @@ onMounted(() => loadCategories())
 async function loadCategories() {
   loading.value = true
   try {
-    const res = await fetch('/api/categories')
-    const json = await res.json()
-    categories.value = json.data || []
+    categories.value = await get('/api/categories') || []
+  } catch (e) {
+    showAlert('加载失败', e.message)
   } finally {
     loading.value = false
   }
@@ -34,17 +35,12 @@ function closeDialog() { dialog.value.show = false }
 
 async function addCategory() {
   if (!newName.value.trim()) return
-  const res = await fetch('/api/categories', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ name: newName.value.trim() })
-  })
-  const json = await res.json()
-  if (json.code === 200) {
+  try {
+    await post('/api/categories', { name: newName.value.trim() })
     newName.value = ''
     await loadCategories()
-  } else {
-    showAlert('操作失败', json.message)
+  } catch (e) {
+    showAlert('操作失败', e.message)
   }
 }
 
@@ -55,28 +51,22 @@ function startEdit(cat) {
 
 async function saveEdit(id) {
   if (!editName.value.trim()) return
-  const res = await fetch(`/api/categories/${id}`, {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ name: editName.value.trim() })
-  })
-  const json = await res.json()
-  if (json.code === 200) {
+  try {
+    await put(`/api/categories/${id}`, { name: editName.value.trim() })
     editing.value = null
     await loadCategories()
-  } else {
-    showAlert('操作失败', json.message)
+  } catch (e) {
+    showAlert('操作失败', e.message)
   }
 }
 
 function requestDelete(id) {
   showConfirm('删除确认', '确定删除该分类吗？', async () => {
-    const res = await fetch(`/api/categories/${id}`, { method: 'DELETE' })
-    const json = await res.json()
-    if (json.code === 200) {
+    try {
+      await del(`/api/categories/${id}`)
       await loadCategories()
-    } else {
-      showAlert('操作失败', json.message)
+    } catch (e) {
+      showAlert('操作失败', e.message)
     }
   })
 }
